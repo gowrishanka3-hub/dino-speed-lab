@@ -47,6 +47,22 @@
                 ["   ## ##      ", "   #   ##     ", "   ##         "],
                 ["   ## ##      ", "    ## #      ", "       ##     "]];
 
+  // Squashes flat when it lands, stretches back out in the air.
+  function drawSlime(o) {
+    const squash = 1 - Math.min(o.lift / 8, 1);
+    const w = o.width + squash * 6, h = o.height - squash * 6;
+    const x = o.x + o.width / 2 - w / 2, base = GROUND - o.lift, top = base - h;
+    ctx.fillStyle = "#4caf50";
+    ctx.beginPath();
+    ctx.moveTo(x, base);
+    ctx.bezierCurveTo(x, top - h * .3, x + w, top - h * .3, x + w, base);
+    ctx.fill();
+    ctx.fillStyle = "#173d19";
+    ctx.fillRect(x + w * .28, top + h * .4, 3, 5);
+    ctx.fillRect(x + w * .58, top + h * .4, 3, 5);
+    ctx.fillStyle = getComputedStyle(document.body).color;
+  }
+
   function draw() {
     const ink = getComputedStyle(document.body).color;
     ctx.clearRect(0, 0, WIDTH, 150);
@@ -60,7 +76,8 @@
     [...BODY, ...LEGS[pose]].forEach((line, y) => [...line].forEach((ch, x) => {
       if (ch === "#") ctx.fillRect(DINO.x + x * 3, GROUND - 45 - game.height + y * 3, 3.2, 3.2);
     }));
-    for (const c of game.cacti) {
+    for (const c of game.obstacles) {
+      if (c.slime) { drawSlime(c); continue; }
       const w = c.width / c.count;
       for (let i = 0; i < c.count; i++) {
         const x = c.x + i * w, top = GROUND - c.height, h = c.height;

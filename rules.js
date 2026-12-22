@@ -15,6 +15,12 @@ const RULES = {
   SAFE_START: 180,      // updates before the first cactus (3 seconds)
   GAP_COEFFICIENT: 0.6,
   MAX_GAP: 1.5,
+
+  // The bouncing slime: our own invention, not in the original game.
+  SLIME_SCORE: 1000,    // slimes start appearing at this score
+  SLIME_CHANCE: 0.35,   // after that, how often an obstacle is a slime
+  SLIME_BOUNCE: 36,     // how high it bounces, in pixels
+  SLIME_PERIOD: 36,     // updates per bounce (60 = one second)
 };
 
 // THE speed rule (original lines 569-570).

@@ -12,6 +12,12 @@ Open `index.html` in a browser. Nothing to install.
 - **Slider**: hold a fixed speed
 - **Checkbox**: speed up automatically, using the original rule
 
+## The slime
+
+A bouncing green slime starts appearing at 1,000 points. This is an addition,
+not part of the original game. To meet it sooner, lower `SLIME_SCORE` in
+`rules.js`.
+
 ## The speed rule
 
 Speed starts at 6 and grows by 0.001 per update while it is below 13:
@@ -23,7 +29,7 @@ return speed < RULES.MAX_SPEED ? speed + RULES.ACCELERATION : speed;
 ## Files
 
 - `rules.js`: speed, gravity and jump numbers. Change these first.
-- `game.js`: jumping, cacti and collisions
+- `game.js`: jumping, cacti, slimes and collisions
 - `index.html`: drawing, slider and controls
 
 ## Credits
