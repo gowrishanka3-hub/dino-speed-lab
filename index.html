@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dinosaur speed lab</title>
+<style>
+  :root { color-scheme: light dark; --bg: #f7f7f7; --ink: #454545; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #202124; --ink: #c8c8c8; } }
+  body { background: var(--bg); color: var(--ink); font: 16px/1.5 ui-monospace, Menlo, monospace;
+         max-width: 760px; margin: 8vh auto; padding: 0 16px; }
+  h1 { font-size: 20px; }
+  canvas { width: 100%; display: block; touch-action: none; cursor: pointer; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin: 20px 0; }
+  input[type=range] { flex: 1; min-width: 180px; accent-color: var(--ink); }
+  input[type=checkbox] { accent-color: var(--ink); }
+  output { min-width: 6ch; font-weight: bold; }
+</style>
+<h1>Dinosaur speed lab</h1>
+<canvas id="view" width="1200" height="300" aria-label="Dinosaur game. Space to jump."></canvas>
+<div class="row">
+  <label for="speed">Speed</label>
+  <input id="speed" type="range" min="4" max="16" step="0.1" value="6">
+  <output id="readout">6.000</output>
+</div>
+<div class="row">
+  <label><input id="auto" type="checkbox" checked> Speed up by itself (original rule)</label>
+</div>
+<p>Space or tap to jump, let go early for a short hop, Down to drop fast.
+   Moving the slider holds the speed where you put it.</p>
+<script src="rules.js"></script>
+<script src="game.js"></script>
+<script>
+  const canvas = document.getElementById("view"), ctx = canvas.getContext("2d");
+  const slider = document.getElementById("speed"), auto = document.getElementById("auto");
+  const readout = document.getElementById("readout");
+  const GROUND = 137, UPDATE_MS = 1000 / 60;
+  let game = newGame(), running = false, best = 0, overAt = 0;
+  ctx.scale(2, 2);
+
+  // The dinosaur, one character per 3-pixel block.
+  const BODY = [
+    "        ######", "        # ####", "        ######", "        ######",
+    "        ###   ", "#      ####   ", "##    ######  ", "###  ##### #  ",
+    "##########    ", " ########     ", "  ######      ", "   #####      ",
+  ];
+  const LEGS = [["   ## ##      ", "   #  #       ", "   ## ##      "],
+                ["   ## ##      ", "   #   ##     ", "   ##         "],
+                ["   ## ##      ", "    ## #      ", "       ##     "]];
+
+  function draw() {
+    const ink = getComputedStyle(document.body).color;
+    ctx.clearRect(0, 0, WIDTH, 150);
+    ctx.fillStyle = ink;
+    ctx.fillRect(0, GROUND - 4, WIDTH, 1);
+    for (let i = 0; i < 24; i++) {            // pebbles show the speed
+      const x = ((i * 53 - game.distance) % 636 + 636) % 636 - 18;
+      ctx.fillRect(x, GROUND + 2 + (i * 7) % 8, 2 + i % 4, 1);
+    }
+    const pose = !running || game.jumping || game.over ? 0 : 1 + Math.floor(game.updates / 5) % 2;
+    [...BODY, ...LEGS[pose]].forEach((line, y) => [...line].forEach((ch, x) => {
+      if (ch === "#") ctx.fillRect(DINO.x + x * 3, GROUND - 45 - game.height + y * 3, 3.2, 3.2);
+    }));
+    for (const c of game.cacti) {
+      const w = c.width / c.count;
+      for (let i = 0; i < c.count; i++) {
+        const x = c.x + i * w, top = GROUND - c.height, h = c.height;
+        ctx.fillRect(x + w * .36, top, w * .28, h);
+        ctx.fillRect(x + 1, top + h * .25, w * .18, h * .3);
+        ctx.fillRect(x + 1, top + h * .5, w * .4, w * .16);
+        ctx.fillRect(x + w * .8, top + h * .15, w * .18, h * .3);
+        ctx.fillRect(x + w * .6, top + h * .4, w * .38, w * .16);
+      }
+    }
+    ctx.font = "bold 13px ui-monospace, Menlo, monospace";
+    ctx.textAlign = "right";
+    ctx.fillText(`HI ${String(best).padStart(5, "0")}  ${String(score(game)).padStart(5, "0")}`, WIDTH - 6, 16);
+    ctx.textAlign = "center";
+    if (game.over) ctx.fillText("GAME OVER - press Space to retry", WIDTH / 2, 55);
+    else if (!running) ctx.fillText("Press Space to start", WIDTH / 2, 55);
+    readout.value = game.speed.toFixed(3);
+    if (auto.checked) slider.value = game.speed;
+  }
+
+  function press() {
+    if (game.over) {
+      if (performance.now() - overAt < 500) return; // ignore a late jump press
+      game = newGame();
+      if (!auto.checked) game.speed = +slider.value;
+      return;
+    }
+    running = true;
+    jump(game);
+  }
+
+  addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "ArrowUp") {
+      if (e.target === slider && e.code === "ArrowUp") return;
+      if (e.target === auto && e.code === "Space") return;
+      e.preventDefault();
+      if (!e.repeat) press();
+    } else if (e.code === "ArrowDown" && e.target !== slider) { e.preventDefault(); drop(game); }
+  });
+  addEventListener("keyup", (e) => { if (e.code === "Space" || e.code === "ArrowUp") endJump(game); });
+  canvas.addEventListener("pointerdown", press);
+  addEventListener("pointerup", () => endJump(game));
+  slider.addEventListener("input", () => { auto.checked = false; game.speed = +slider.value; });
+  slider.addEventListener("change", () => slider.blur());
+  auto.addEventListener("change", () => auto.blur());
+
+  // Fixed 60 updates per second, whatever the screen's refresh rate.
+  let previous = performance.now(), owed = 0;
+  function frame(now) {
+    owed += Math.min(now - previous, 100);
+    previous = now;
+    while (owed >= UPDATE_MS) {
+      owed -= UPDATE_MS;
+      if (!running || game.over) continue;
+      step(game, auto.checked ? null : +slider.value);
+      if (game.over) { overAt = now; best = Math.max(best, score(game)); }
+    }
+    draw();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+</script>
+</html>
